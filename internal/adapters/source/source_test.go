@@ -914,3 +914,36 @@ func TestFetch_Errors(t *testing.T) {
 		assertErrorContains(t, err, `reading params file "https://example.com/p.yaml": fetch remote content from https://example.com/p.yaml`)
 	})
 }
+
+// An HTTP spec URL that only becomes a GitHub repo URL once normalized is a
+// GitHub spec: its templates resolve against raw content.
+func TestLoadSpecTemplate_HTTPNormalizedToGitHubRepo_ResolvesAgainstRawContent(t *testing.T) {
+	t.Parallel()
+
+	remote := newFakeRemote(t, map[string]string{"raw.githubusercontent.com/u/r/main/t.yaml": "a: 1\n"})
+
+	got, err := remote.resolver().LoadSpecTemplate("https://github.com/u/r/#", "t.yaml", "")
+	assertContent(t, got, err, "a: 1\n")
+	assertURLs(t, remote.requestedURLs(), "https://raw.githubusercontent.com/u/r/main/t.yaml")
+}
+
+func TestLoadSpec_HTTPNormalizedToGitHubRepoNon200_FailsWithGitHubWording(t *testing.T) {
+	t.Parallel()
+
+	remote := newFakeRemote(t, nil)
+
+	_, err := remote.resolver().LoadSpec("https://github.com/u/r/#", "")
+	assertErrorContains(t, err, "fetching spec from GitHub https://raw.githubusercontent.com/u/r/main/spec.yaml: bad response from server")
+}
+
+// A template joined onto a remote spec's base is requested as built, even
+// when the joined URL reads as a GitHub repo root.
+func TestLoadSpecTemplate_JoinedURL_RequestedAsBuilt(t *testing.T) {
+	t.Parallel()
+
+	remote := newFakeRemote(t, map[string]string{"github.com/u/r": "a: 1\n"})
+
+	got, err := remote.resolver().LoadSpecTemplate("https://github.com/u/", "r", "")
+	assertContent(t, got, err, "a: 1\n")
+	assertURLs(t, remote.requestedURLs(), "https://github.com/u/r")
+}

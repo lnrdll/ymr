@@ -59,17 +59,22 @@ func LoadValidations(location string, token string) ([]config.Validation, error)
 // filesystem, so a missing file fails with the OS error naming it.
 func (r resolver) read(location string, token string) ([]byte, error) {
 	if isRemotePath(location) {
-		return r.fetch(location, token, false)
+		return r.fetch(location, token)
 	}
 	// #nosec G304 -- ymr intentionally reads caller-supplied local files; remote specs reject absolute local paths.
 	return os.ReadFile(location)
 }
 
-// acquire is read plus GitHub forms, scheme-less ones included, which are
-// fetched from their raw content URL.
+// acquire reads a directly named location: GitHub forms, scheme-less ones
+// included, are fetched from their raw content URL, and anything else is
+// read as given.
 func (r resolver) acquire(location string, token string) ([]byte, error) {
-	if _, ok := parseGitHubURL(location); ok {
-		return r.fetch(location, token, false)
+	if gh, ok := parseGitHubURL(location); ok {
+		repoPath := gh.Subdir
+		if gh.Path != "" {
+			repoPath = gh.Path
+		}
+		return r.fetch(gh.rawURL(repoPath), token)
 	}
 	return r.read(location, token)
 }
@@ -87,12 +92,7 @@ type specSource struct {
 // HTTP(S).
 func resolveSpec(specLocation string) (specSource, error) {
 	if gh, ok := parseGitHubURL(specLocation); ok {
-		specPath := gh.specPath()
-		return specSource{
-			file:    gh.rawURL(specPath),
-			baseDir: gh.rawURL(path.Dir(specPath)),
-			readErr: "fetching spec from GitHub %s: %w",
-		}, nil
+		return githubSpec(gh), nil
 	}
 
 	if stat, err := os.Stat(specLocation); err == nil {
@@ -117,6 +117,11 @@ func resolveSpec(specLocation string) (specSource, error) {
 		if err != nil {
 			return specSource{}, fmt.Errorf("invalid HTTP URL: %w", err)
 		}
+		// Normalizing can turn a URL into a GitHub form, such as a repo root
+		// with a trailing "#".
+		if gh, ok := parseGitHubURL(specURL.String()); ok {
+			return githubSpec(gh), nil
+		}
 		baseURL := *specURL
 		baseURL.Path = path.Dir(baseURL.Path)
 		baseURL.RawQuery = ""
@@ -131,6 +136,15 @@ func resolveSpec(specLocation string) (specSource, error) {
 	return specSource{}, fmt.Errorf("could not determine source type for path: %s", specLocation)
 }
 
+func githubSpec(gh githubLocation) specSource {
+	specPath := gh.specPath()
+	return specSource{
+		file:    gh.rawURL(specPath),
+		baseDir: gh.rawURL(path.Dir(specPath)),
+		readErr: "fetching spec from GitHub %s: %w",
+	}
+}
+
 func (r resolver) LoadSpec(specLocation string, token string) (*config.SpecConfig, error) {
 	spec, err := resolveSpec(specLocation)
 	if err != nil {
@@ -138,13 +152,12 @@ func (r resolver) LoadSpec(specLocation string, token string) (*config.SpecConfi
 	}
 	slog.Debug("Loading spec", "specLocation", specLocation, "file", spec.file)
 
-	// A local spec is never fetched, even when its path looks like a URL, and
-	// a remote one is fetched as a spec, as the old loaders did.
+	// A local spec is never fetched, even when its path looks like a URL.
 	var content []byte
 	if spec.local {
 		content, err = os.ReadFile(spec.file)
 	} else {
-		content, err = r.fetch(spec.file, token, true)
+		content, err = r.fetch(spec.file, token)
 	}
 	if err != nil {
 		return nil, fmt.Errorf(spec.readErr, spec.file, err)

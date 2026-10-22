@@ -61,37 +61,34 @@ func parseSpec(content []byte) (*config.SpecConfig, error) {
 	return &cfg, nil
 }
 
-func (r resolver) fetch(rawURL string, token string, isSpec bool) ([]byte, error) {
-	slog.Debug("Fetching HTTP content", "url", rawURL, "isSpec", isSpec)
+// fetch requests rawURL as given; the resolver has already turned any GitHub
+// form into its raw content URL.
+func (r resolver) fetch(rawURL string, token string) ([]byte, error) {
+	slog.Debug("Fetching HTTP content", "url", rawURL)
 
-	transformedURL := rawURL
-	if ghl, ok := parseGitHubURL(rawURL); ok {
-		transformedURL = ghl.rawContentURL(isSpec)
-	}
-
-	req, err := http.NewRequest("GET", transformedURL, nil)
+	req, err := http.NewRequest("GET", rawURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("create HTTP request for %s: %w", transformedURL, err)
+		return nil, fmt.Errorf("create HTTP request for %s: %w", rawURL, err)
 	}
 
-	if token != "" && shouldUseGitHubAuth(transformedURL) {
+	if token != "" && shouldUseGitHubAuth(rawURL) {
 		req.Header.Add("Authorization", "Bearer "+token)
 	}
-	if shouldUseGitHubAuth(transformedURL) {
+	if shouldUseGitHubAuth(rawURL) {
 		req.Header.Add("Accept", "application/vnd.github.v3.raw")
 	}
 	req.Header.Add("Cache-control", "no-cache")
 
 	resp, err := r.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("fetch remote content from %s: %w", transformedURL, err)
+		return nil, fmt.Errorf("fetch remote content from %s: %w", rawURL, err)
 	}
 	defer func() {
 		_ = resp.Body.Close() // Best-effort close on read completion.
 	}()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("bad response from server for %s: %s", transformedURL, resp.Status)
+		return nil, fmt.Errorf("bad response from server for %s: %s", rawURL, resp.Status)
 	}
 
 	return io.ReadAll(resp.Body)
