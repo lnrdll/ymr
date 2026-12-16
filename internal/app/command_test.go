@@ -1,10 +1,10 @@
 package app
 
 import (
-	"reflect"
+	"slices"
 	"testing"
 
-	config "github.com/lnrdll/ymr/internal/domain/config"
+	"github.com/lnrdll/ymr/internal/domain/config"
 	"github.com/lnrdll/ymr/internal/ports"
 )
 
@@ -79,7 +79,7 @@ type fakeValidationPort struct {
 	engine *fakeValidationEngine
 }
 
-func (f *fakeValidationPort) NewEngine(validations []config.Validation) (ValidationEnginePort, error) {
+func (f *fakeValidationPort) NewEngine(validations []config.Validation) (ports.ValidationEnginePort, error) {
 	if f.engine == nil {
 		f.engine = &fakeValidationEngine{}
 	}
@@ -140,25 +140,25 @@ func TestRunCommand_UsesInjectedPorts(t *testing.T) {
 	}
 
 	if len(fSource.templateCalls) != 1 || fSource.templateCalls[0] != "template.yaml" {
-		t.Fatalf("LoadTemplate calls = %#v, want [template.yaml]", fSource.templateCalls)
+		t.Errorf("LoadTemplate calls = %#v, want [template.yaml]", fSource.templateCalls)
 	}
 	if len(fSource.specTemplateCalls) != 0 {
-		t.Fatalf("LoadSpecTemplate calls = %#v, want none", fSource.specTemplateCalls)
+		t.Errorf("LoadSpecTemplate calls = %#v, want none", fSource.specTemplateCalls)
 	}
 	if fProcessor.calls != 1 {
-		t.Fatalf("ProcessContent calls = %d, want 1", fProcessor.calls)
+		t.Errorf("ProcessContent calls = %d, want 1", fProcessor.calls)
 	}
 	if fOutput.calls != 1 {
-		t.Fatalf("Output write calls = %d, want 1", fOutput.calls)
+		t.Errorf("Output write calls = %d, want 1", fOutput.calls)
 	}
 	if len(fOutput.outputs) != 1 {
 		t.Fatalf("outputs = %d, want 1", len(fOutput.outputs))
 	}
 	if fOutput.outputs[0].TargetFile != "dev-template.yaml" {
-		t.Fatalf("TargetFile = %q, want %q", fOutput.outputs[0].TargetFile, "dev-template.yaml")
+		t.Errorf("TargetFile = %q, want %q", fOutput.outputs[0].TargetFile, "dev-template.yaml")
 	}
 	if len(fValidationPort.engine.targets) != 1 || fValidationPort.engine.targets[0] != "dev" {
-		t.Fatalf("validation targets = %#v, want [dev]", fValidationPort.engine.targets)
+		t.Errorf("validation targets = %#v, want [dev]", fValidationPort.engine.targets)
 	}
 }
 
@@ -167,7 +167,7 @@ func TestRunCommand_ValidateOnly_StrictUnmatchedTargetsStillFails(t *testing.T) 
 
 	fSource := &fakeSourcePort{specConfig: &config.SpecConfig{
 		Templates: []string{"template.yaml"},
-		TargetIds: []string{"dev"},
+		TargetIDs: []string{"dev"},
 	}}
 
 	cmd := &runCommand{
@@ -206,11 +206,11 @@ func TestRunCommand_SpecModeTemplateOrigin(t *testing.T) {
 		wantSpecTemplates []specTemplateCall
 	}{
 		{
-			name:              "spec templates resolve against the spec",
+			name:              "spec_templates_resolve_against_spec",
 			wantSpecTemplates: []specTemplateCall{{specLocation: "specs/app", templatePath: "deploy.yaml"}},
 		},
 		{
-			name:              "template override resolves against the working directory",
+			name:              "template_override_resolves_against_cwd",
 			overrideTemplate:  "override.yaml",
 			wantTemplateCalls: []string{"override.yaml"},
 		},
@@ -222,7 +222,7 @@ func TestRunCommand_SpecModeTemplateOrigin(t *testing.T) {
 
 			fSource := &fakeSourcePort{specConfig: &config.SpecConfig{
 				Templates: []string{"deploy.yaml"},
-				TargetIds: []string{"dev"},
+				TargetIDs: []string{"dev"},
 			}}
 			fOutput := &fakeOutputPort{}
 
@@ -245,14 +245,14 @@ func TestRunCommand_SpecModeTemplateOrigin(t *testing.T) {
 				t.Fatalf("Execute() error = %v", err)
 			}
 
-			if !reflect.DeepEqual(fSource.templateCalls, tt.wantTemplateCalls) {
-				t.Fatalf("LoadTemplate calls = %#v, want %#v", fSource.templateCalls, tt.wantTemplateCalls)
+			if !slices.Equal(fSource.templateCalls, tt.wantTemplateCalls) {
+				t.Errorf("LoadTemplate calls = %#v, want %#v", fSource.templateCalls, tt.wantTemplateCalls)
 			}
-			if !reflect.DeepEqual(fSource.specTemplateCalls, tt.wantSpecTemplates) {
-				t.Fatalf("LoadSpecTemplate calls = %#v, want %#v", fSource.specTemplateCalls, tt.wantSpecTemplates)
+			if !slices.Equal(fSource.specTemplateCalls, tt.wantSpecTemplates) {
+				t.Errorf("LoadSpecTemplate calls = %#v, want %#v", fSource.specTemplateCalls, tt.wantSpecTemplates)
 			}
 			if len(fOutput.outputs) != 1 {
-				t.Fatalf("outputs = %d, want 1", len(fOutput.outputs))
+				t.Errorf("outputs = %d, want 1", len(fOutput.outputs))
 			}
 		})
 	}

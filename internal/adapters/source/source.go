@@ -1,3 +1,5 @@
+// Package source loads specs, templates, parameters, and validation rules from
+// local paths, HTTP(S) URLs, and GitHub locations.
 package source
 
 import (
@@ -8,8 +10,9 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 
-	config "github.com/lnrdll/ymr/internal/domain/config"
+	"github.com/lnrdll/ymr/internal/domain/config"
 )
 
 // resolver owns every rule about where a spec, template, params or
@@ -42,10 +45,12 @@ func LoadTemplate(templateLocation string, token string) ([]byte, error) {
 	return defaultResolver.LoadTemplate(templateLocation, token)
 }
 
+// LoadParams loads a YAML or JSON parameter mapping from location.
 func LoadParams(location string, token string) (map[string]any, error) {
 	return defaultResolver.LoadParams(location, token)
 }
 
+// LoadValidations loads a list of validation rules from location.
 func LoadValidations(location string, token string) ([]config.Validation, error) {
 	return defaultResolver.LoadValidations(location, token)
 }
@@ -56,6 +61,7 @@ func (r resolver) read(location string, token string) ([]byte, error) {
 	if isRemotePath(location) {
 		return r.fetch(location, token, false)
 	}
+	// #nosec G304 -- ymr intentionally reads caller-supplied local files; remote specs reject absolute local paths.
 	return os.ReadFile(location)
 }
 
@@ -175,9 +181,21 @@ func (r resolver) loadTemplate(baseDir string, templatePath string, token string
 	}
 
 	if isRemotePath(baseDir) {
-		templateURL, err := url.JoinPath(baseDir, templatePath)
+		segments := strings.Split(templatePath, "/")
+		escaped := make([]string, 0, len(segments))
+		for _, seg := range segments {
+			if seg == ".." {
+				return nil, fmt.Errorf("template %s: remote template path cannot contain '..'", templatePath)
+			}
+			if seg == "" || seg == "." {
+				continue
+			}
+			escaped = append(escaped, url.PathEscape(seg))
+		}
+		// #nosec G125 -- segments are validated against '..' and escaped with url.PathEscape.
+		templateURL, err := url.JoinPath(baseDir, escaped...)
 		if err != nil {
-			return nil, fmt.Errorf("error joining path: %w", err)
+			return nil, fmt.Errorf("joining path: %w", err)
 		}
 		return r.read(templateURL, token)
 	}

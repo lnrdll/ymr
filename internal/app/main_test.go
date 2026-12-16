@@ -32,7 +32,7 @@ metadata:
 		OutputDir:        outDir,
 	}
 
-	if err := Run(cfg); err != nil {
+	if err := NewRunCommand(cfg).Execute(); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 
@@ -76,13 +76,13 @@ validations: []
 		OutputDir:  outDir,
 	}
 
-	if err := Run(baseCfg); err != nil {
+	if err := NewRunCommand(baseCfg).Execute(); err != nil {
 		t.Fatalf("expected non-strict run to succeed, got: %v", err)
 	}
 
 	strictCfg := baseCfg
 	strictCfg.Strict = true
-	if err := Run(strictCfg); err == nil {
+	if err := NewRunCommand(strictCfg).Execute(); err == nil {
 		t.Fatalf("expected strict run to fail")
 	}
 }
@@ -113,7 +113,7 @@ metadata:
 		OutputDir:        outDirNonStrict,
 	}
 
-	if err := Run(baseCfg); err != nil {
+	if err := NewRunCommand(baseCfg).Execute(); err != nil {
 		t.Fatalf("expected non-strict run to succeed, got: %v", err)
 	}
 
@@ -133,7 +133,7 @@ metadata:
 	strictCfg := baseCfg
 	strictCfg.Strict = true
 	strictCfg.OutputDir = outDirStrict
-	if err := Run(strictCfg); err == nil {
+	if err := NewRunCommand(strictCfg).Execute(); err == nil {
 		t.Fatalf("expected strict run to fail")
 	}
 }
@@ -178,7 +178,7 @@ ports:
 		OutputDir:          outDir,
 	}
 
-	if err := Run(cfg); err != nil {
+	if err := NewRunCommand(cfg).Execute(); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 
@@ -231,7 +231,7 @@ func TestRun_SpecLess_FailsWithoutTemplate(t *testing.T) {
 		OverrideTargets: []string{"dev"},
 	}
 
-	err := Run(cfg)
+	err := NewRunCommand(cfg).Execute()
 	if err == nil {
 		t.Fatalf("expected error for missing template in spec-less mode")
 	}
@@ -254,7 +254,7 @@ func TestRun_SpecLess_FailsWithoutParams(t *testing.T) {
 		OverrideTargets:  []string{"dev"},
 	}
 
-	err = Run(cfg)
+	err = NewRunCommand(cfg).Execute()
 	if err == nil {
 		t.Fatalf("expected error for missing params in spec-less mode")
 	}

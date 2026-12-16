@@ -10,8 +10,7 @@ import (
 	"strings"
 	"time"
 
-	config "github.com/lnrdll/ymr/internal/domain/config"
-
+	"github.com/lnrdll/ymr/internal/domain/config"
 	"gopkg.in/yaml.v3"
 )
 
@@ -56,7 +55,7 @@ func parseSpec(content []byte) (*config.SpecConfig, error) {
 	var cfg config.SpecConfig
 	err := yaml.Unmarshal(content, &cfg)
 	if err != nil {
-		return nil, fmt.Errorf("failed to parse spec YAML: %w", err)
+		return nil, fmt.Errorf("parse spec YAML: %w", err)
 	}
 
 	return &cfg, nil
@@ -72,7 +71,7 @@ func (r resolver) fetch(rawURL string, token string, isSpec bool) ([]byte, error
 
 	req, err := http.NewRequest("GET", transformedURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create HTTP request for %s: %w", transformedURL, err)
+		return nil, fmt.Errorf("create HTTP request for %s: %w", transformedURL, err)
 	}
 
 	if token != "" && shouldUseGitHubAuth(transformedURL) {
@@ -85,10 +84,10 @@ func (r resolver) fetch(rawURL string, token string, isSpec bool) ([]byte, error
 
 	resp, err := r.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch remote content from %s: %w", transformedURL, err)
+		return nil, fmt.Errorf("fetch remote content from %s: %w", transformedURL, err)
 	}
 	defer func() {
-		_ = resp.Body.Close()
+		_ = resp.Body.Close() // Best-effort close on read completion.
 	}()
 
 	if resp.StatusCode != http.StatusOK {

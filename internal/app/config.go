@@ -1,11 +1,11 @@
 package app
 
-// Config holds all configuration flags passed from the CLI
+// Config holds all configuration flags passed from the CLI.
 type Config struct {
 	Debug              bool
 	Strict             bool
 	ValidateOnly       bool
-	GithubToken        string
+	GitHubToken        string
 	OutputDir          string
 	OverrideParams     []string
 	OverrideParamYAML  []string

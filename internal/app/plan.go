@@ -1,7 +1,7 @@
 package app
 
 import (
-	config "github.com/lnrdll/ymr/internal/domain/config"
+	"github.com/lnrdll/ymr/internal/domain/config"
 )
 
 type executionPlan struct {
@@ -13,12 +13,8 @@ type executionPlan struct {
 	Validations    []config.Validation
 }
 
-func preparePlan(cfg Config) (*executionPlan, error) {
-	return preparePlanWithDeps(cfg, newDefaultDeps())
-}
-
 func preparePlanWithDeps(cfg Config, deps appDeps) (*executionPlan, error) {
-	token := getGithubTokenWithRuntime(cfg.GithubToken, deps.runtime)
+	token := githubTokenWithRuntime(cfg.GitHubToken, deps.runtime)
 
 	specConfig, err := loadSpecConfigWithDeps(cfg, token, deps)
 	if err != nil {
@@ -33,7 +29,7 @@ func preparePlanWithDeps(cfg Config, deps appDeps) (*executionPlan, error) {
 		return nil, err
 	}
 
-	targets := filterTargets(specConfig.TargetIds, cfg.OverrideTargets)
+	targets := filterTargets(specConfig.TargetIDs, cfg.OverrideTargets)
 
 	validations := specConfig.Validations
 	if cfg.ValidationFile != "" {

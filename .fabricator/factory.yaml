@@ -1,0 +1,30 @@
+version: 1
+name: ymr
+baseBranch: main
+cap: 5
+automerge: true
+autonomous: true
+cleanup: true
+report: true
+maxReturns: 3
+landingCheck: "check"
+defaultRunner: local
+stageOrder:
+  - coder
+  - cleaner
+  - architect
+  - qa
+foreman:
+  agent: factory-foreman
+  harness: antigravity
+  model: gemini-4-hydrogen
+  effort: medium
+  mode: bypassPermissions
+  autonomy: advisor
+inquisition:
+  agent: inquisitor
+  harness: antigravity
+  model: gemini-4-carbon
+  effort: medium
+  mode: bypassPermissions
+  cap: 2

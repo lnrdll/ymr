@@ -6,17 +6,12 @@ import (
 	"maps"
 	"slices"
 
-	config "github.com/lnrdll/ymr/internal/domain/config"
+	"github.com/lnrdll/ymr/internal/domain/config"
+	"github.com/lnrdll/ymr/internal/ports"
 	"gopkg.in/yaml.v3"
 )
 
-func applyParamsOverrides(
-	sourcePort SourcePort,
-	overrideParams []string,
-	overrideParamFiles []string,
-	overrideParamYAML []string,
-	token string,
-) (map[string]any, error) {
+func applyParamsOverrides(sourcePort ports.SourcePort, overrideParams, overrideParamFiles, overrideParamYAML []string, token string) (map[string]any, error) {
 	paramsOverride, err := buildParamsOverride(sourcePort, overrideParams, overrideParamFiles, overrideParamYAML, token)
 	if err != nil {
 		return nil, fmt.Errorf("parsing override parameters: %w", err)
@@ -29,14 +24,10 @@ func applyParamsOverrides(
 	return paramsOverride, nil
 }
 
-func resolveParamsForTarget(
-	paramLookup map[string]map[string]any,
-	targetId string,
-	paramsOverride map[string]any,
-) map[string]any {
+func resolveParamsForTarget(paramLookup map[string]map[string]any, targetID string, paramsOverride map[string]any) map[string]any {
 	resolved := make(map[string]any)
 
-	if base, ok := paramLookup[targetId]; ok {
+	if base, ok := paramLookup[targetID]; ok {
 		maps.Copy(resolved, base)
 	}
 
@@ -47,13 +38,7 @@ func resolveParamsForTarget(
 	return resolved
 }
 
-func buildParamsOverride(
-	sourcePort SourcePort,
-	overrideParams []string,
-	overrideParamFiles []string,
-	overrideParamYAML []string,
-	token string,
-) (map[string]any, error) {
+func buildParamsOverride(sourcePort ports.SourcePort, overrideParams, overrideParamFiles, overrideParamYAML []string, token string) (map[string]any, error) {
 	overrides := make(map[string]any)
 
 	for _, p := range overrideParamFiles {
@@ -75,7 +60,7 @@ func buildParamsOverride(
 		maps.Copy(overrides, m)
 	}
 
-	m, err := config.ParseCliParams(overrideParams)
+	m, err := config.ParseCLIParams(overrideParams)
 	if err != nil {
 		return nil, err
 	}

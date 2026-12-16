@@ -8,6 +8,7 @@ import (
 
 type runtimeAdapter struct{}
 
+// NewRuntimeAdapter returns a RuntimePort backed by os.Getenv.
 func NewRuntimeAdapter() ports.RuntimePort {
 	return runtimeAdapter{}
 }

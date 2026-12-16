@@ -13,7 +13,7 @@ type githubLocation struct {
 	User   string
 }
 
-func (g *githubLocation) rawContentURL(isSpec bool) string {
+func (g githubLocation) rawContentURL(isSpec bool) string {
 	if g.Path != "" {
 		return fmt.Sprintf("https://raw.githubusercontent.com/%s/%s/%s/%s", g.User, g.Repo, g.Ref, g.Path)
 	}
@@ -32,7 +32,7 @@ func (g *githubLocation) rawContentURL(isSpec bool) string {
 // specPath is the repo path of the spec a GitHub location names: a blob's
 // file, an @ref path ending in .yaml or .yml, or else spec.yaml inside the
 // named directory.
-func (g *githubLocation) specPath() string {
+func (g githubLocation) specPath() string {
 	if g.Path != "" {
 		return g.Path
 	}
@@ -42,6 +42,6 @@ func (g *githubLocation) specPath() string {
 	return path.Join(g.Subdir, "spec.yaml")
 }
 
-func (g *githubLocation) rawURL(repoPath string) string {
+func (g githubLocation) rawURL(repoPath string) string {
 	return "https://raw.githubusercontent.com/" + path.Join(g.User, g.Repo, g.Ref, repoPath)
 }

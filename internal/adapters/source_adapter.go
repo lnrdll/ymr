@@ -1,13 +1,14 @@
 package adapters
 
 import (
-	source "github.com/lnrdll/ymr/internal/adapters/source"
-	config "github.com/lnrdll/ymr/internal/domain/config"
+	"github.com/lnrdll/ymr/internal/adapters/source"
+	"github.com/lnrdll/ymr/internal/domain/config"
 	"github.com/lnrdll/ymr/internal/ports"
 )
 
 type sourceAdapter struct{}
 
+// NewSourceAdapter returns a SourcePort backed by the source package.
 func NewSourceAdapter() ports.SourcePort {
 	return sourceAdapter{}
 }

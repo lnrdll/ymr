@@ -5,13 +5,6 @@ import (
 	"github.com/lnrdll/ymr/internal/ports"
 )
 
-type SourcePort = ports.SourcePort
-type ProcessorPort = ports.ProcessorPort
-type ValidationPort = ports.ValidationPort
-type ValidationEnginePort = ports.ValidationEnginePort
-type OutputPort = ports.OutputPort
-type RuntimePort = ports.RuntimePort
-
 type appDeps struct {
 	source     ports.SourcePort
 	processor  ports.ProcessorPort

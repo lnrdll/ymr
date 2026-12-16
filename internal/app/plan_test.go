@@ -23,7 +23,7 @@ func TestPreparePlan_SpecLess(t *testing.T) {
 		OverrideParams:   []string{"name=myapp"},
 	}
 
-	plan, err := preparePlan(cfg)
+	plan, err := preparePlanWithDeps(cfg, newDefaultDeps())
 	if err != nil {
 		t.Fatalf("preparePlan: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestPreparePlan_LoadsValidationOverride(t *testing.T) {
 		ValidationFile: validationPath,
 	}
 
-	plan, err := preparePlan(cfg)
+	plan, err := preparePlanWithDeps(cfg, newDefaultDeps())
 	if err != nil {
 		t.Fatalf("preparePlan: %v", err)
 	}

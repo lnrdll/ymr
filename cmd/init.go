@@ -1,3 +1,4 @@
+// Package cmd implements the ymr command-line interface.
 package cmd
 
 import (
@@ -9,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// SpecData holds the values rendered into a boilerplate spec.yaml file.
 type SpecData struct {
 	Templates     []string
 	Targets       []string
@@ -135,14 +137,16 @@ func init() {
 
 func writeSpecFile(specFile string, content []byte, force bool) error {
 	if !force {
-		if _, err := os.Stat(specFile); err == nil {
+		_, err := os.Stat(specFile)
+		if err == nil {
 			return fmt.Errorf("%s already exists in this directory", specFile)
-		} else if !os.IsNotExist(err) {
+		}
+		if !os.IsNotExist(err) {
 			return err
 		}
 	}
 
-	return os.WriteFile(specFile, content, 0644)
+	return os.WriteFile(specFile, content, 0600)
 }
 
 // runInit generates a boilerplate spec.yaml file in the current directory.
@@ -153,16 +157,16 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	tmpl, err := template.New("spec").Parse(specTemplate)
 	if err != nil {
-		return fmt.Errorf("failed to parse init template: %w", err)
+		return fmt.Errorf("parse init template: %w", err)
 	}
 
 	var content bytes.Buffer
 	if err := tmpl.Execute(&content, specData); err != nil {
-		return fmt.Errorf("failed to execute init template: %w", err)
+		return fmt.Errorf("execute init template: %w", err)
 	}
 
 	if err := writeSpecFile(specFile, content.Bytes(), forceInit); err != nil {
-		return fmt.Errorf("failed to write spec file: %w", err)
+		return fmt.Errorf("write spec file: %w", err)
 	}
 
 	fmt.Printf("Generated boilerplate file: %s\n", specFile)

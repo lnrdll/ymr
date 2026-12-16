@@ -1,3 +1,4 @@
+// Package logger configures structured logging for the ymr CLI.
 package logger
 
 import (
@@ -9,7 +10,7 @@ import (
 	"github.com/lmittmann/tint"
 )
 
-// Setup configures the global slog.Logger
+// Setup configures the global slog.Logger.
 func Setup(debug bool) {
 	level := slog.LevelInfo
 	if debug {
@@ -39,7 +40,5 @@ func Setup(debug bool) {
 		},
 	}
 
-	handler := tint.NewHandler(os.Stderr, opts)
-
-	slog.SetDefault(slog.New(handler))
+	slog.SetDefault(slog.New(tint.NewTextHandler(os.Stderr, opts)))
 }

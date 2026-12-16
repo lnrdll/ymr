@@ -1,35 +1,26 @@
+// Package app orchestrates spec loading, validation, template rendering, and output.
 package app
 
 import (
 	"fmt"
 	"log/slog"
 
-	config "github.com/lnrdll/ymr/internal/domain/config"
+	"github.com/lnrdll/ymr/internal/domain/config"
+	"github.com/lnrdll/ymr/internal/ports"
 )
 
-// Run is the main entrypoint for the application logic.
-func Run(cfg Config) error {
-	return NewRunCommand(cfg).Execute()
-}
-
-func validateTargets(
-	validationPort ValidationPort,
-	targetsToRender []string,
-	paramLookup map[string]map[string]any,
-	paramsOverride map[string]any,
-	validations []config.Validation,
-) error {
+func validateTargets(validationPort ports.ValidationPort, targetsToRender []string, paramLookup map[string]map[string]any, paramsOverride map[string]any, validations []config.Validation) error {
 	engine, err := validationPort.NewEngine(validations)
 	if err != nil {
 		return err
 	}
 
-	for _, targetId := range targetsToRender {
-		params := resolveParamsForTarget(paramLookup, targetId, paramsOverride)
+	for _, targetID := range targetsToRender {
+		params := resolveParamsForTarget(paramLookup, targetID, paramsOverride)
 
-		slog.Debug("Running validations", "target", targetId)
-		if err := engine.CheckTarget(targetId, params); err != nil {
-			return fmt.Errorf("validation failed for target '%s': %w", targetId, err)
+		slog.Debug("Running validations", "target", targetID)
+		if err := engine.CheckTarget(targetID, params); err != nil {
+			return fmt.Errorf("validation failed for target %q: %w", targetID, err)
 		}
 	}
 

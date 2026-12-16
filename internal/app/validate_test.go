@@ -39,8 +39,8 @@ validations:
 		t.Fatalf("write spec: %v", err)
 	}
 
-	cfg := Config{IsSpecFile: true, SpecFile: specPath}
-	if err := Validate(cfg); err != nil {
+	cfg := Config{IsSpecFile: true, SpecFile: specPath, ValidateOnly: true}
+	if err := NewRunCommand(cfg).Execute(); err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
 }
@@ -75,8 +75,8 @@ validations:
 		t.Fatalf("write spec: %v", err)
 	}
 
-	cfg := Config{IsSpecFile: true, SpecFile: specPath}
-	if err := Validate(cfg); err == nil {
+	cfg := Config{IsSpecFile: true, SpecFile: specPath, ValidateOnly: true}
+	if err := NewRunCommand(cfg).Execute(); err == nil {
 		t.Fatalf("expected validation error")
 	}
 }
@@ -99,8 +99,8 @@ validations: []
 		t.Fatalf("write spec: %v", err)
 	}
 
-	cfg := Config{IsSpecFile: true, SpecFile: specPath, Strict: true}
-	if err := Validate(cfg); err == nil {
+	cfg := Config{IsSpecFile: true, SpecFile: specPath, Strict: true, ValidateOnly: true}
+	if err := NewRunCommand(cfg).Execute(); err == nil {
 		t.Fatalf("expected strict error")
 	}
 }
@@ -125,8 +125,9 @@ labels: # from-param: {{ .labels }}
 		OverrideParamYAML: []string{"labels: { env: dev }"},
 		OverrideTargets:   []string{"dev"},
 		Strict:            true,
+		ValidateOnly:      true,
 	}
-	if err := Validate(cfg); err != nil {
+	if err := NewRunCommand(cfg).Execute(); err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
 }

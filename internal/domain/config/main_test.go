@@ -2,44 +2,32 @@ package config
 
 import "testing"
 
-func TestParseCliParams_ParsesIntBoolFloatString(t *testing.T) {
+func TestParseCLIParams_ParsesIntBoolFloatString(t *testing.T) {
 	t.Parallel()
 
-	m, err := ParseCliParams([]string{"i=10", "b=true", "f=1.5", "s=hello"})
+	m, err := ParseCLIParams([]string{"i=10", "b=true", "f=1.5", "s=hello"})
 	if err != nil {
-		t.Fatalf("ParseCliParams err = %v", err)
+		t.Fatalf("ParseCLIParams() err = %v", err)
 	}
 
-	if _, ok := m["i"].(int64); !ok {
-		t.Fatalf("i type = %T, want int64", m["i"])
+	if got, ok := m["i"].(int64); !ok || got != 10 {
+		t.Errorf("ParseCLIParams()[%q] = %#v (%T), want 10 (int64)", "i", m["i"], m["i"])
 	}
-	if m["i"].(int64) != 10 {
-		t.Fatalf("i = %v, want 10", m["i"])
+	if got, ok := m["b"].(bool); !ok || got != true {
+		t.Errorf("ParseCLIParams()[%q] = %#v (%T), want true (bool)", "b", m["b"], m["b"])
 	}
-
-	if _, ok := m["b"].(bool); !ok {
-		t.Fatalf("b type = %T, want bool", m["b"])
+	if got, ok := m["f"].(float64); !ok || got != 1.5 {
+		t.Errorf("ParseCLIParams()[%q] = %#v (%T), want 1.5 (float64)", "f", m["f"], m["f"])
 	}
-	if m["b"].(bool) != true {
-		t.Fatalf("b = %v, want true", m["b"])
-	}
-
-	if _, ok := m["f"].(float64); !ok {
-		t.Fatalf("f type = %T, want float64", m["f"])
-	}
-	if m["f"].(float64) != 1.5 {
-		t.Fatalf("f = %v, want 1.5", m["f"])
-	}
-
-	if m["s"].(string) != "hello" {
-		t.Fatalf("s = %v, want hello", m["s"])
+	if got, ok := m["s"].(string); !ok || got != "hello" {
+		t.Errorf("ParseCLIParams()[%q] = %#v (%T), want %q (string)", "s", m["s"], m["s"], "hello")
 	}
 }
 
-func TestParseCliParams_InvalidFormat(t *testing.T) {
+func TestParseCLIParams_InvalidFormat(t *testing.T) {
 	t.Parallel()
 
-	if _, err := ParseCliParams([]string{"nope"}); err == nil {
-		t.Fatalf("expected error")
+	if _, err := ParseCLIParams([]string{"nope"}); err == nil {
+		t.Errorf("ParseCLIParams(%q) = nil error, want non-nil error", []string{"nope"})
 	}
 }

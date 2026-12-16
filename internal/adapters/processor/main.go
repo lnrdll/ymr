@@ -1,8 +1,10 @@
+// Package processor renders YAML templates from comment directives.
 package processor
 
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -26,22 +28,25 @@ type structuredTemplateResult struct {
 	Delimiter string   `json:"delimiter,omitempty"`
 }
 
+// ProcessContent renders templateContent using params and comment directives.
+// When strict is false, missing parameters and directive evaluation errors keep
+// the template default values.
 func ProcessContent(templateContent []byte, params map[string]any, strict bool) (string, error) {
 	if len(bytes.TrimSpace(templateContent)) == 0 {
 		return "", nil
 	}
 
 	dec := yaml.NewDecoder(bytes.NewReader(templateContent))
-	docs := make([]yaml.Node, 0)
+	var docs []yaml.Node
 
 	for {
 		var doc yaml.Node
 		err := dec.Decode(&doc)
 		if err != nil {
-			if errorsIsEOF(err) {
+			if errors.Is(err, io.EOF) {
 				break
 			}
-			return "", fmt.Errorf("failed to parse template yaml: %w", err)
+			return "", fmt.Errorf("parse template yaml: %w", err)
 		}
 		docs = append(docs, doc)
 	}
@@ -68,21 +73,17 @@ func ProcessContent(templateContent []byte, params map[string]any, strict bool) 
 		}
 
 		if err := enc.Encode(nodeToEncode); err != nil {
-			_ = enc.Close()
-			return "", fmt.Errorf("failed to re-marshal yaml: %w", err)
+			_ = enc.Close() // Best-effort close on encode failure.
+			return "", fmt.Errorf("re-marshal yaml: %w", err)
 		}
 		if err := enc.Close(); err != nil {
-			return "", fmt.Errorf("failed to re-marshal yaml: %w", err)
+			return "", fmt.Errorf("re-marshal yaml: %w", err)
 		}
 
 		out.Write(b.Bytes())
 	}
 
 	return out.String(), nil
-}
-
-func errorsIsEOF(err error) bool {
-	return err == io.EOF
 }
 
 func resolveParam(params map[string]any, key string) (any, bool) {
@@ -208,30 +209,30 @@ func processDirective(node *yaml.Node, directive, rawString string, params map[s
 	}
 
 	renderedValue, err := executeTemplate(rawString, params)
-	if err == nil {
-		decodedValue, handled, err := decodeStructuredTemplateResult(renderedValue, node)
-		if err != nil {
-			if strict {
-				return err
-			}
-
-			slog.Debug("Structured template result decode failed, preserving default", "template", rawString, "error", err)
-			return nil
+	if err != nil {
+		if strict {
+			return err
 		}
 
-		if handled {
-			return updateNodeValue(node, decodedValue, directive)
+		slog.Debug("Template failed, preserving default", "template", rawString, "error", err)
+		return nil
+	}
+
+	decodedValue, handled, err := decodeStructuredTemplateResult(renderedValue, node)
+	if err != nil {
+		if strict {
+			return err
 		}
 
-		return updateNodeValue(node, renderedValue, directive)
-	}
-	if strict {
-		return err
+		slog.Debug("Structured template result decode failed, preserving default", "template", rawString, "error", err)
+		return nil
 	}
 
-	slog.Debug("Template failed, preserving default", "template", rawString, "error", err)
+	if handled {
+		return updateNodeValue(node, decodedValue, directive)
+	}
 
-	return nil
+	return updateNodeValue(node, renderedValue, directive)
 }
 
 func parseParamFromComment(comment string) (directive, paramName string) {
@@ -278,7 +279,7 @@ func updateNodeValue(node *yaml.Node, newValue any, directive string) error {
 		err := replacementNode.Encode(newValue)
 		if err != nil {
 			slog.Debug("Failed to encode replacement node", "error", err)
-			return fmt.Errorf("failed to encode replacement node: %w", err)
+			return fmt.Errorf("encode replacement node: %w", err)
 		}
 	}
 
@@ -311,8 +312,8 @@ func executeTemplate(tmplStr string, params map[string]any) (string, error) {
 		Funcs(template.FuncMap{
 			"lower": strings.ToLower,
 			"upper": strings.ToUpper,
-			"replace": func(old, new string, s any) string {
-				return strings.ReplaceAll(fmt.Sprint(s), old, new)
+			"replace": func(oldVal, newVal string, s any) string {
+				return strings.ReplaceAll(fmt.Sprint(s), oldVal, newVal)
 			},
 			"for": func(itemTemplate string, args ...any) (string, error) {
 				return renderForLoop(itemTemplate, args...)
@@ -321,13 +322,13 @@ func executeTemplate(tmplStr string, params map[string]any) (string, error) {
 		Parse(tmplStr)
 
 	if err != nil {
-		return "", fmt.Errorf("failed to parse template string %s: %w", tmplStr, err)
+		return "", fmt.Errorf("parse template string %s: %w", tmplStr, err)
 	}
 
 	var buf bytes.Buffer
 	err = tmpl.Execute(&buf, params)
 	if err != nil {
-		return "", fmt.Errorf("failed to execute template %s: %w", tmplStr, err)
+		return "", fmt.Errorf("execute template %s: %w", tmplStr, err)
 	}
 
 	return buf.String(), nil
@@ -341,7 +342,7 @@ func decodeStructuredTemplateResult(rendered string, node *yaml.Node) (any, bool
 	payload := strings.TrimPrefix(rendered, structuredTemplateResultPrefix)
 	var decoded structuredTemplateResult
 	if err := json.Unmarshal([]byte(payload), &decoded); err != nil {
-		return nil, true, fmt.Errorf("failed to decode structured template result: %w", err)
+		return nil, true, fmt.Errorf("decode structured template result: %w", err)
 	}
 
 	switch decoded.Kind {

@@ -12,7 +12,7 @@ func TestFormatCLIError(t *testing.T) {
 	got := formatCLIError(err)
 	want := "ERROR validation failed for target 'dev': replicas must be >= 2"
 	if got != want {
-		t.Fatalf("formatCLIError() = %q, want %q", got, want)
+		t.Errorf("formatCLIError() = %q, want %q", got, want)
 	}
 }
 
@@ -23,6 +23,6 @@ func TestFormatGitHubActionsError_EscapesSpecialCharacters(t *testing.T) {
 	got := formatGitHubActionsError(err)
 	want := "::error::bad 100%25 value%0Anext line%0Dreturn"
 	if got != want {
-		t.Fatalf("formatGitHubActionsError() = %q, want %q", got, want)
+		t.Errorf("formatGitHubActionsError() = %q, want %q", got, want)
 	}
 }

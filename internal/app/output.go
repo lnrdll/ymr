@@ -2,7 +2,7 @@ package app
 
 import "github.com/lnrdll/ymr/internal/ports"
 
-func handleOutput(outputPort OutputPort, outputs []ports.RenderedOutput, terminalOutput bool, outputDir string) error {
+func handleOutput(outputPort ports.OutputPort, outputs []ports.RenderedOutput, terminalOutput bool, outputDir string) error {
 	return outputPort.Write(outputs, terminalOutput, outputDir)
 }
 

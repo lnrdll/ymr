@@ -2,6 +2,7 @@ package app
 
 import "fmt"
 
+// Command represents an executable CLI operation.
 type Command interface {
 	Execute() error
 }
@@ -11,6 +12,7 @@ type runCommand struct {
 	deps appDeps
 }
 
+// NewRunCommand returns a Command that executes the ymr run workflow.
 func NewRunCommand(cfg Config) Command {
 	return &runCommand{cfg: cfg, deps: newDefaultDeps()}
 }
@@ -37,17 +39,16 @@ func (c *runCommand) Execute() error {
 		return c.executeValidationOnly(plan)
 	}
 
-	allOutputs, renderErr := processTemplates(
-		c.deps,
-		plan.SpecConfig,
-		c.cfg.SpecFile,
-		plan.Token,
-		plan.Targets,
-		plan.ParamLookup,
-		plan.ParamsOverride,
-		c.cfg.OverrideTemplate,
-		c.cfg.Strict,
-	)
+	allOutputs, renderErr := processTemplates(c.deps, templateWalkOptions{
+		specConfig:       plan.SpecConfig,
+		specLocation:     c.cfg.SpecFile,
+		token:            plan.Token,
+		targets:          plan.Targets,
+		paramLookup:      plan.ParamLookup,
+		paramsOverride:   plan.ParamsOverride,
+		overrideTemplate: c.cfg.OverrideTemplate,
+		strict:           c.cfg.Strict,
+	})
 	if c.cfg.Strict && renderErr != nil {
 		return renderErr
 	}
@@ -61,5 +62,14 @@ func (c *runCommand) executeValidationOnly(plan *executionPlan) error {
 		return fmt.Errorf("no requested targets matched spec targetIds")
 	}
 
-	return validateTemplates(c.deps, plan.SpecConfig, c.cfg.SpecFile, plan.Token, targetsToValidate, plan.ParamLookup, plan.ParamsOverride, c.cfg.OverrideTemplate, c.cfg.Strict)
+	return validateTemplates(c.deps, templateWalkOptions{
+		specConfig:       plan.SpecConfig,
+		specLocation:     c.cfg.SpecFile,
+		token:            plan.Token,
+		targets:          targetsToValidate,
+		paramLookup:      plan.ParamLookup,
+		paramsOverride:   plan.ParamsOverride,
+		overrideTemplate: c.cfg.OverrideTemplate,
+		strict:           c.cfg.Strict,
+	})
 }

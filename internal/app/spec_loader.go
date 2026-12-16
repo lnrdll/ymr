@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	config "github.com/lnrdll/ymr/internal/domain/config"
+	"github.com/lnrdll/ymr/internal/domain/config"
 )
 
 func loadSpecConfigWithDeps(cfg Config, token string, deps appDeps) (*config.SpecConfig, error) {
@@ -19,15 +19,14 @@ func loadSpecConfigWithDeps(cfg Config, token string, deps appDeps) (*config.Spe
 		return specConfig, nil
 	}
 
-	targetIds := []string{""}
+	targetIDs := []string{""}
 	if len(cfg.OverrideTargets) > 0 {
-		targetIds = cfg.OverrideTargets
+		targetIDs = cfg.OverrideTargets
 	}
 
 	specConfig := &config.SpecConfig{
-		Templates:  []string{cfg.OverrideTemplate},
-		TargetIds:  targetIds,
-		Parameters: []config.ParamSet{},
+		Templates: []string{cfg.OverrideTemplate},
+		TargetIDs: targetIDs,
 	}
 
 	slog.Debug("Running in spec-less mode", "template", cfg.OverrideTemplate)

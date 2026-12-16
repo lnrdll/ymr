@@ -5,9 +5,12 @@ quiet = true
 enter = "mise install"
 
 [tools]
+"aqua:securego/gosec" = "latest"
+"go:golang.org/x/tools/cmd/deadcode" = "latest"
+"go:golang.org/x/vuln/cmd/govulncheck" = "latest"
 golang = "1.27"
 golangci-lint = "latest"
-
+ 
 [vars]
 name = "github.com/lnrdll/ymr"
 
@@ -56,11 +59,46 @@ description = "(t) Run unit tests"
 alias = "t"
 run = "go test -v -cover ./..."
 
-[tasks.check]
-description = "(ck) Run lint + tests"
-alias = "ck"
+[tasks.fmt]
+description = "(f) Format go code"
+alias = "f"
+dir = "{{ config_root }}"
+run = "go fmt ./..."
+
+[tasks.vuln]
+description = "(v) Check for Go vulnerabilities"
+alias = "v"
+dir = "{{ config_root }}"
+run = "govulncheck ./..."
+
+[tasks.dead]
+description = "(dd) Find unreachable backend go functions"
+alias = "dd"
+dir = "{{ config_root }}"
+run = "deadcode ./..."
+
+[tasks.sec]
+description = "(s) Run backend go security scan"
+alias = "s"
+dir = "{{ config_root }}"
+run = "gosec ./..."
+
+[tasks.vet]
+description = "(vt) Run backend go vet"
+alias = "vt"
+dir = "{{ config_root }}"
+run = "go vet ./..."
+
+[tasks.quality]
+description = "(q) Run full static analysis, builds, and tests"
+alias = "q"
 run = [
+  { task = "fmt" },
+  { task = "vet" },
   { task = "lint" },
+  { task = "vuln" },
+  { task = "sec" },
+  { task = "dead" },
   { task = "test" }
 ]
 

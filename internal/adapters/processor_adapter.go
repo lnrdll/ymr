@@ -1,12 +1,13 @@
 package adapters
 
 import (
-	processor "github.com/lnrdll/ymr/internal/adapters/processor"
+	"github.com/lnrdll/ymr/internal/adapters/processor"
 	"github.com/lnrdll/ymr/internal/ports"
 )
 
 type processorAdapter struct{}
 
+// NewProcessorAdapter returns a ProcessorPort backed by the processor package.
 func NewProcessorAdapter() ports.ProcessorPort {
 	return processorAdapter{}
 }

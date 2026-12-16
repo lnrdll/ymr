@@ -1,9 +1,11 @@
 package app
 
-func getGithubTokenWithRuntime(t string, runtimePort RuntimePort) string {
-	if t == "" {
+import "github.com/lnrdll/ymr/internal/ports"
+
+func githubTokenWithRuntime(token string, runtimePort ports.RuntimePort) string {
+	if token == "" {
 		return runtimePort.Getenv("GITHUB_TOKEN")
 	}
 
-	return t
+	return token
 }

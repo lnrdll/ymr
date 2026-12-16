@@ -81,7 +81,7 @@ func init() {
 	)
 
 	runCmd.PersistentFlags().StringVar(
-		&cfg.GithubToken,
+		&cfg.GitHubToken,
 		"token",
 		"",
 		"GitHub token for accessing private repositories (or use GITHUB_TOKEN env var)",

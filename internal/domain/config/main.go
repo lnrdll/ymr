@@ -1,3 +1,4 @@
+// Package config defines ymr specification types and parameter parsing helpers.
 package config
 
 import (
@@ -7,34 +8,36 @@ import (
 	"strings"
 )
 
+// BuildParamLookup builds a map from target ID to merged spec parameter values.
 func BuildParamLookup(spec *SpecConfig) map[string]map[string]any {
 	lookup := make(map[string]map[string]any)
 
 	for _, paramSet := range spec.Parameters {
-		for _, targetId := range paramSet.TargetId {
-			if _, ok := lookup[targetId]; !ok {
-				lookup[targetId] = make(map[string]any)
+		for _, targetID := range paramSet.TargetID {
+			if _, ok := lookup[targetID]; !ok {
+				lookup[targetID] = make(map[string]any)
 			}
-			maps.Copy(lookup[targetId], paramSet.Values)
+			maps.Copy(lookup[targetID], paramSet.Values)
 		}
 	}
 
 	return lookup
 }
 
-func ParseCliParams(params []string) (map[string]any, error) {
+// ParseCLIParams parses key=value CLI parameter overrides into typed values.
+func ParseCLIParams(params []string) (map[string]any, error) {
 	overrides := make(map[string]any)
 
 	for _, p := range params {
 		parts := strings.SplitN(p, "=", 2)
 		if len(parts) != 2 {
-			return nil, fmt.Errorf("invalid parameter format: '%s'. Use key=value", p)
+			return nil, fmt.Errorf("invalid parameter format %q: expected key=value", p)
 		}
 
 		key := strings.TrimSpace(parts[0])
 		val := parts[1]
 		if key == "" {
-			return nil, fmt.Errorf("invalid parameter format: '%s'. Key cannot be empty", p)
+			return nil, fmt.Errorf("invalid parameter format %q: key cannot be empty", p)
 		}
 
 		if i, err := strconv.ParseInt(val, 10, 64); err == nil {

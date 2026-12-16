@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/lnrdll/ymr/internal/app"
-
 	"github.com/spf13/cobra"
 )
 
@@ -25,7 +24,7 @@ var rootCmd = &cobra.Command{
 	    ▀▀▀
 'ymr' is a lightweight, spec-driven YAML template tool.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		_ = cmd.Help()
+		_ = cmd.Help() // Help writes to stdout and has no actionable recovery path.
 		os.Exit(0)
 	},
 }
@@ -47,11 +46,12 @@ func formatGitHubActionsError(err error) string {
 
 func printCLIError(err error) {
 	if os.Getenv("GITHUB_ACTIONS") == "true" {
-		_, _ = fmt.Fprintln(os.Stderr, formatGitHubActionsError(err))
+		_, _ = fmt.Fprintln(os.Stderr, formatGitHubActionsError(err)) // Best-effort stderr output.
 	}
-	_, _ = fmt.Fprintln(os.Stderr, formatCLIError(err))
+	_, _ = fmt.Fprintln(os.Stderr, formatCLIError(err)) // Best-effort stderr output.
 }
 
+// Execute runs the root CLI command and exits non-zero on failure.
 func Execute() {
 	err := rootCmd.Execute()
 	if err != nil {
@@ -59,5 +59,3 @@ func Execute() {
 		os.Exit(1)
 	}
 }
-
-func init() {}

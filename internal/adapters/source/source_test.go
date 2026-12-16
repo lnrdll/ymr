@@ -1,17 +1,18 @@
 package source
 
 import (
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
-	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
-	config "github.com/lnrdll/ymr/internal/domain/config"
+	"github.com/lnrdll/ymr/internal/domain/config"
 )
 
 // recordedRequest is a request as the resolver sent it, before the test
@@ -42,7 +43,7 @@ func newFakeRemote(t *testing.T, files map[string]string) *fakeRemote {
 			http.NotFound(w, r)
 			return
 		}
-		_, _ = w.Write([]byte(body))
+		_, _ = w.Write([]byte(body)) // Best-effort test server response write.
 	}))
 	t.Cleanup(f.server.Close)
 
@@ -135,8 +136,8 @@ func assertSpecLoaded(t *testing.T, cfg *config.SpecConfig, err error) {
 	if len(cfg.Templates) != 1 || cfg.Templates[0] != "t.yaml" {
 		t.Fatalf("Templates = %v, want [t.yaml]", cfg.Templates)
 	}
-	if len(cfg.TargetIds) != 1 || cfg.TargetIds[0] != "dev" {
-		t.Fatalf("TargetIds = %v, want [dev]", cfg.TargetIds)
+	if len(cfg.TargetIDs) != 1 || cfg.TargetIDs[0] != "dev" {
+		t.Fatalf("TargetIDs = %v, want [dev]", cfg.TargetIDs)
 	}
 }
 
@@ -185,7 +186,7 @@ func TestLoadSpec_InvalidYAML_Fails(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "spec.yaml"), "templates: [unclosed\n")
 
 	_, err := LoadSpec(dir, "")
-	assertErrorContains(t, err, "failed to parse spec YAML")
+	assertErrorContains(t, err, "parse spec YAML")
 }
 
 func TestLoadSpec_HTTP_FetchesURL(t *testing.T) {
@@ -248,67 +249,67 @@ func TestLoadSpec_GitHubForms_FetchRawSpecURL(t *testing.T) {
 		wantURL  string
 	}{
 		{
-			name:     "repo root defaults to main",
+			name:     "repo_root_defaults_to_main",
 			location: "https://github.com/u/r",
 			wantURL:  "https://raw.githubusercontent.com/u/r/main/spec.yaml",
 		},
 		{
-			name:     "repo root with trailing slash",
+			name:     "repo_root_with_trailing_slash",
 			location: "https://github.com/u/r/",
 			wantURL:  "https://raw.githubusercontent.com/u/r/main/spec.yaml",
 		},
 		{
-			name:     "tree ref",
+			name:     "tree_ref",
 			location: "https://github.com/u/r/tree/v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/spec.yaml",
 		},
 		{
-			name:     "https dir at ref",
+			name:     "https_dir_at_ref",
 			location: "https://github.com/u/r/dir@v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/spec.yaml",
 		},
 		{
-			name:     "scheme-less dir at ref",
+			name:     "schemeless_dir_at_ref",
 			location: "github.com/u/r/dir@v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/spec.yaml",
 		},
 		{
-			name:     "scheme-less repo at ref",
+			name:     "schemeless_repo_at_ref",
 			location: "github.com/u/r@v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/spec.yaml",
 		},
 		{
-			name:     "tree ref with dir",
+			name:     "tree_ref_with_dir",
 			location: "https://github.com/u/r/tree/v1/a/dir",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/a/dir/spec.yaml",
 		},
 		{
-			name:     "tree ref with dir and trailing slash",
+			name:     "tree_ref_with_dir_and_trailing_slash",
 			location: "https://github.com/u/r/tree/v1/dir/",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/spec.yaml",
 		},
 		{
-			name:     "blob loads that file",
+			name:     "blob_loads_file",
 			location: "https://github.com/u/r/blob/v1/dir/custom.yaml",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/custom.yaml",
 		},
 		{
-			name:     "blob at repo root",
+			name:     "blob_at_repo_root",
 			location: "https://github.com/u/r/blob/v1/custom.yaml",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/custom.yaml",
 		},
 		{
-			name:     "scheme-less yaml file at ref",
+			name:     "schemeless_yaml_file_at_ref",
 			location: "github.com/u/r/dir/custom.yaml@v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/custom.yaml",
 		},
 		{
-			name:     "https yml file at ref",
+			name:     "https_yml_file_at_ref",
 			location: "https://github.com/u/r/dir/custom.yml@v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/custom.yml",
 		},
 		{
-			name:     "non-yaml path at ref is a directory",
+			name:     "non_yaml_path_at_ref_is_dir",
 			location: "github.com/u/r/dir.d/spec.json@v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir.d/spec.json/spec.yaml",
 		},
@@ -355,8 +356,8 @@ func TestLoadSpecTemplate_LocalSpec_ResolvesRelativeToSpec(t *testing.T) {
 		name     string
 		location func(dir string) string
 	}{
-		{name: "spec directory", location: func(dir string) string { return dir }},
-		{name: "spec file", location: func(dir string) string { return filepath.Join(dir, "spec.yaml") }},
+		{name: "spec_directory", location: func(dir string) string { return dir }},
+		{name: "spec_file", location: func(dir string) string { return filepath.Join(dir, "spec.yaml") }},
 	}
 
 	for _, tt := range tests {
@@ -413,52 +414,52 @@ func TestLoadSpecTemplate_RemoteSpecs_ResolveRelativeToSpec(t *testing.T) {
 		wantURL  string
 	}{
 		{
-			name:     "HTTP spec drops file, query and fragment",
+			name:     "http_spec_drops_file_query_fragment",
 			location: "https://example.com/specs/spec.yaml?v=1#top",
 			wantURL:  "https://example.com/specs/tpl/t.yaml",
 		},
 		{
-			name:     "GitHub dir at ref",
+			name:     "github_dir_at_ref",
 			location: "github.com/u/r/dir@v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/tpl/t.yaml",
 		},
 		{
-			name:     "GitHub repo root",
+			name:     "github_repo_root",
 			location: "https://github.com/u/r",
 			wantURL:  "https://raw.githubusercontent.com/u/r/main/tpl/t.yaml",
 		},
 		{
-			name:     "GitHub https dir at ref",
+			name:     "github_https_dir_at_ref",
 			location: "https://github.com/u/r/dir@v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/tpl/t.yaml",
 		},
 		{
-			name:     "GitHub tree ref",
+			name:     "github_tree_ref",
 			location: "https://github.com/u/r/tree/v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/tpl/t.yaml",
 		},
 		{
-			name:     "GitHub tree ref with dir",
+			name:     "github_tree_ref_with_dir",
 			location: "https://github.com/u/r/tree/v1/a/dir",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/a/dir/tpl/t.yaml",
 		},
 		{
-			name:     "GitHub blob resolves against the file's directory",
+			name:     "github_blob_resolves_against_dir",
 			location: "https://github.com/u/r/blob/v1/dir/spec.yaml",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/tpl/t.yaml",
 		},
 		{
-			name:     "GitHub blob at repo root",
+			name:     "github_blob_at_repo_root",
 			location: "https://github.com/u/r/blob/v1/spec.yaml",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/tpl/t.yaml",
 		},
 		{
-			name:     "GitHub scheme-less yaml file at ref",
+			name:     "github_schemeless_yaml_at_ref",
 			location: "github.com/u/r/dir/custom.yaml@v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/tpl/t.yaml",
 		},
 		{
-			name:     "GitHub https yml file at ref",
+			name:     "github_https_yml_at_ref",
 			location: "https://github.com/u/r/dir/custom.yml@v1",
 			wantURL:  "https://raw.githubusercontent.com/u/r/v1/dir/tpl/t.yaml",
 		},
@@ -486,8 +487,8 @@ func TestLoadSpecTemplate_RemoteTemplateURLInSpec_FetchedDirectly(t *testing.T) 
 		template string
 		wantURL  string
 	}{
-		{name: "HTTP URL", template: "https://other.example/t.yaml", wantURL: "https://other.example/t.yaml"},
-		{name: "GitHub blob URL", template: "https://github.com/u/r/blob/v1/t.yaml", wantURL: "https://raw.githubusercontent.com/u/r/v1/t.yaml"},
+		{name: "http_url", template: "https://other.example/t.yaml", wantURL: "https://other.example/t.yaml"},
+		{name: "github_blob_url", template: "https://github.com/u/r/blob/v1/t.yaml", wantURL: "https://raw.githubusercontent.com/u/r/v1/t.yaml"},
 	}
 
 	for _, tt := range tests {
@@ -518,9 +519,9 @@ func TestLoadSpecTemplate_SchemelessGitHubRef_FetchesRawURL(t *testing.T) {
 		name string
 		spec string
 	}{
-		{name: "local spec", spec: localSpec},
-		{name: "HTTP spec", spec: "https://example.com/specs/spec.yaml"},
-		{name: "GitHub spec", spec: "github.com/o/s/dir@v1"},
+		{name: "local_spec", spec: localSpec},
+		{name: "http_spec", spec: "https://example.com/specs/spec.yaml"},
+		{name: "github_spec", spec: "github.com/o/s/dir@v1"},
 	}
 
 	for _, tt := range tests {
@@ -544,8 +545,8 @@ func TestLoadSpecTemplate_RemoteSpecAbsoluteTemplate_Fails(t *testing.T) {
 		name string
 		spec string
 	}{
-		{name: "HTTP spec", spec: "https://example.com/spec.yaml"},
-		{name: "GitHub spec", spec: "github.com/u/r/dir@v1"},
+		{name: "http_spec", spec: "https://example.com/spec.yaml"},
+		{name: "github_spec", spec: "github.com/u/r/dir@v1"},
 	}
 
 	for _, tt := range tests {
@@ -559,6 +560,34 @@ func TestLoadSpecTemplate_RemoteSpecAbsoluteTemplate_Fails(t *testing.T) {
 			got, err := remote.resolver().LoadSpecTemplate(tt.spec, absTemplate, "")
 			assertErrorContains(t, err, absTemplate)
 			assertErrorContains(t, err, "remote specs cannot reference local files")
+			if got != nil {
+				t.Fatalf("content = %q, want nil", got)
+			}
+			assertURLs(t, remote.requestedURLs())
+		})
+	}
+}
+
+func TestLoadSpecTemplate_RemoteSpecParentTraversal_Fails(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		spec     string
+		template string
+	}{
+		{name: "leading_parent", spec: "https://example.com/specs/spec.yaml", template: "../other.yaml"},
+		{name: "nested_parent", spec: "github.com/u/r/dir@v1", template: "sub/../other.yaml"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			remote := newFakeRemote(t, nil)
+
+			got, err := remote.resolver().LoadSpecTemplate(tt.spec, tt.template, "")
+			assertErrorContains(t, err, "remote template path cannot contain '..'")
 			if got != nil {
 				t.Fatalf("content = %q, want nil", got)
 			}
@@ -660,9 +689,9 @@ func TestLoadTemplate_RemoteURLs_FetchRawURL(t *testing.T) {
 		template string
 		wantURL  string
 	}{
-		{name: "HTTP URL", template: "https://example.com/t.yaml", wantURL: "https://example.com/t.yaml"},
-		{name: "GitHub blob URL", template: "https://github.com/u/r/blob/v1/dir/t.yaml", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/t.yaml"},
-		{name: "GitHub https file at ref", template: "https://github.com/u/r/dir/t.yaml@v1", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/t.yaml"},
+		{name: "http_url", template: "https://example.com/t.yaml", wantURL: "https://example.com/t.yaml"},
+		{name: "github_blob_url", template: "https://github.com/u/r/blob/v1/dir/t.yaml", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/t.yaml"},
+		{name: "github_https_file_at_ref", template: "https://github.com/u/r/dir/t.yaml@v1", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/t.yaml"},
 	}
 
 	for _, tt := range tests {
@@ -688,7 +717,7 @@ func TestLoadParams_LocalFile(t *testing.T) {
 		want    map[string]any
 	}{
 		{name: "values", content: "name: web\nreplicas: 2\n", want: map[string]any{"name": "web", "replicas": 2}},
-		{name: "empty file gives empty map", content: "", want: map[string]any{}},
+		{name: "empty_file_gives_empty_map", content: "", want: map[string]any{}},
 	}
 
 	for _, tt := range tests {
@@ -702,8 +731,8 @@ func TestLoadParams_LocalFile(t *testing.T) {
 			if err != nil {
 				t.Fatalf("LoadParams err = %v", err)
 			}
-			if got == nil || !reflect.DeepEqual(got, tt.want) {
-				t.Fatalf("params = %#v, want %#v", got, tt.want)
+			if got == nil || !maps.Equal(got, tt.want) {
+				t.Errorf("LoadParams(%q) = %#v, want %#v", file, got, tt.want)
 			}
 		})
 	}
@@ -718,10 +747,10 @@ func TestLoadParams_Errors(t *testing.T) {
 	missing := filepath.Join(dir, "missing.yaml")
 
 	_, err := LoadParams(invalid, "")
-	assertErrorContains(t, err, "unmarshaling params file '"+invalid+"'")
+	assertErrorContains(t, err, `unmarshaling params file "`+invalid+`"`)
 
 	_, err = LoadParams(missing, "")
-	assertErrorContains(t, err, "reading params file '"+missing+"'")
+	assertErrorContains(t, err, `reading params file "`+missing+`"`)
 }
 
 func TestLoadValidations_LocalFile(t *testing.T) {
@@ -734,10 +763,14 @@ func TestLoadValidations_LocalFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadValidations err = %v", err)
 	}
-	want := []config.Validation{{Rule: "params.replicas > 0", Message: "need replicas", TargetId: []string{"dev"}}}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("validations = %#v, want %#v", got, want)
+	want := []config.Validation{{Rule: "params.replicas > 0", Message: "need replicas", TargetID: []string{"dev"}}}
+	if !slices.EqualFunc(got, want, validationsEqual) {
+		t.Errorf("LoadValidations(%q) = %#v, want %#v", file, got, want)
 	}
+}
+
+func validationsEqual(a, b config.Validation) bool {
+	return a.Rule == b.Rule && a.Message == b.Message && slices.Equal(a.TargetID, b.TargetID)
 }
 
 func TestLoadValidations_Errors(t *testing.T) {
@@ -749,10 +782,10 @@ func TestLoadValidations_Errors(t *testing.T) {
 	missing := filepath.Join(dir, "missing.yaml")
 
 	_, err := LoadValidations(invalid, "")
-	assertErrorContains(t, err, "unmarshaling validation file '"+invalid+"'")
+	assertErrorContains(t, err, `unmarshaling validation file "`+invalid+`"`)
 
 	_, err = LoadValidations(missing, "")
-	assertErrorContains(t, err, "reading validation file '"+missing+"'")
+	assertErrorContains(t, err, `reading validation file "`+missing+`"`)
 }
 
 func TestLoadParamsAndValidations_RemoteForms_FetchRawURL(t *testing.T) {
@@ -763,13 +796,13 @@ func TestLoadParamsAndValidations_RemoteForms_FetchRawURL(t *testing.T) {
 		location string
 		wantURL  string
 	}{
-		{name: "HTTP URL", location: "https://example.com/p.yaml", wantURL: "https://example.com/p.yaml"},
-		{name: "GitHub blob", location: "https://github.com/u/r/blob/v1/dir/p.yaml", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/p.yaml"},
-		{name: "GitHub repo root", location: "https://github.com/u/r", wantURL: "https://raw.githubusercontent.com/u/r/main/"},
-		{name: "GitHub tree ref", location: "https://github.com/u/r/tree/v1", wantURL: "https://raw.githubusercontent.com/u/r/v1/"},
-		{name: "GitHub tree ref with path", location: "https://github.com/u/r/tree/v1/dir/p.yaml", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/p.yaml"},
-		{name: "GitHub https file at ref", location: "https://github.com/u/r/dir/p.yaml@v1", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/p.yaml"},
-		{name: "GitHub scheme-less file at ref", location: "github.com/u/r/dir/p.yaml@v1", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/p.yaml"},
+		{name: "http_url", location: "https://example.com/p.yaml", wantURL: "https://example.com/p.yaml"},
+		{name: "github_blob", location: "https://github.com/u/r/blob/v1/dir/p.yaml", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/p.yaml"},
+		{name: "github_repo_root", location: "https://github.com/u/r", wantURL: "https://raw.githubusercontent.com/u/r/main/"},
+		{name: "github_tree_ref", location: "https://github.com/u/r/tree/v1", wantURL: "https://raw.githubusercontent.com/u/r/v1/"},
+		{name: "github_tree_ref_with_path", location: "https://github.com/u/r/tree/v1/dir/p.yaml", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/p.yaml"},
+		{name: "github_https_file_at_ref", location: "https://github.com/u/r/dir/p.yaml@v1", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/p.yaml"},
+		{name: "github_schemeless_file_at_ref", location: "github.com/u/r/dir/p.yaml@v1", wantURL: "https://raw.githubusercontent.com/u/r/v1/dir/p.yaml"},
 	}
 
 	for _, tt := range tests {
@@ -783,8 +816,8 @@ func TestLoadParamsAndValidations_RemoteForms_FetchRawURL(t *testing.T) {
 			if err != nil {
 				t.Fatalf("LoadParams err = %v", err)
 			}
-			if want := map[string]any{"name": "web"}; !reflect.DeepEqual(params, want) {
-				t.Fatalf("params = %#v, want %#v", params, want)
+			if want := map[string]any{"name": "web"}; !maps.Equal(params, want) {
+				t.Errorf("LoadParams(%q) = %#v, want %#v", tt.location, params, want)
 			}
 			assertURLs(t, paramsRemote.requestedURLs(), tt.wantURL)
 
@@ -793,8 +826,8 @@ func TestLoadParamsAndValidations_RemoteForms_FetchRawURL(t *testing.T) {
 			if err != nil {
 				t.Fatalf("LoadValidations err = %v", err)
 			}
-			if want := []config.Validation{{Rule: "params.ok"}}; !reflect.DeepEqual(validations, want) {
-				t.Fatalf("validations = %#v, want %#v", validations, want)
+			if want := []config.Validation{{Rule: "params.ok"}}; !slices.EqualFunc(validations, want, validationsEqual) {
+				t.Errorf("LoadValidations(%q) = %#v, want %#v", tt.location, validations, want)
 			}
 			assertURLs(t, validationsRemote.requestedURLs(), tt.wantURL)
 		})
@@ -812,26 +845,26 @@ func TestFetch_Headers(t *testing.T) {
 		wantAccept string
 	}{
 		{
-			name:       "token sent to raw.githubusercontent.com",
+			name:       "token_sent_to_raw_githubusercontent",
 			location:   "github.com/u/r/p.yaml@v1",
 			token:      "secret",
 			wantAuth:   "Bearer secret",
 			wantAccept: "application/vnd.github.v3.raw",
 		},
 		{
-			name:       "token sent to github.com",
+			name:       "token_sent_to_github",
 			location:   "https://github.com/u/r/raw/v1/p.yaml",
 			token:      "secret",
 			wantAuth:   "Bearer secret",
 			wantAccept: "application/vnd.github.v3.raw",
 		},
 		{
-			name:     "token not sent to other hosts",
+			name:     "token_not_sent_to_other_hosts",
 			location: "https://example.com/p.yaml",
 			token:    "secret",
 		},
 		{
-			name:       "no Authorization with empty token",
+			name:       "no_authorization_with_empty_token",
 			location:   "github.com/u/r/p.yaml@v1",
 			wantAccept: "application/vnd.github.v3.raw",
 		},
@@ -843,17 +876,17 @@ func TestFetch_Headers(t *testing.T) {
 
 			remote := newFakeRemote(t, nil)
 
-			_, _ = remote.resolver().LoadParams(tt.location, tt.token)
+			_, _ = remote.resolver().LoadParams(tt.location, tt.token) // Test inspects outgoing headers; 404 is expected.
 			req := remote.onlyRequest(t)
 
 			if got := req.Header.Values("Authorization"); strings.Join(got, ",") != tt.wantAuth {
-				t.Fatalf("Authorization = %q, want %q", got, tt.wantAuth)
+				t.Errorf("Authorization = %q, want %q", got, tt.wantAuth)
 			}
 			if got := req.Header.Values("Accept"); strings.Join(got, ",") != tt.wantAccept {
-				t.Fatalf("Accept = %q, want %q", got, tt.wantAccept)
+				t.Errorf("Accept = %q, want %q", got, tt.wantAccept)
 			}
 			if got := req.Header.Get("Cache-Control"); got != "no-cache" {
-				t.Fatalf("Cache-Control = %q, want no-cache", got)
+				t.Errorf("Cache-Control = %q, want no-cache", got)
 			}
 		})
 	}
@@ -862,7 +895,7 @@ func TestFetch_Headers(t *testing.T) {
 func TestFetch_Errors(t *testing.T) {
 	t.Parallel()
 
-	t.Run("non-200 names URL and status", func(t *testing.T) {
+	t.Run("non_200_names_url_and_status", func(t *testing.T) {
 		t.Parallel()
 
 		remote := newFakeRemote(t, nil)
@@ -871,13 +904,13 @@ func TestFetch_Errors(t *testing.T) {
 		assertErrorContains(t, err, "bad response from server for https://example.com/t.yaml: 404 Not Found")
 	})
 
-	t.Run("connection failure names URL", func(t *testing.T) {
+	t.Run("connection_failure_names_url", func(t *testing.T) {
 		t.Parallel()
 
 		remote := newFakeRemote(t, nil)
 		remote.server.Close()
 
 		_, err := remote.resolver().LoadParams("https://example.com/p.yaml", "")
-		assertErrorContains(t, err, "reading params file 'https://example.com/p.yaml': failed to fetch remote content from https://example.com/p.yaml")
+		assertErrorContains(t, err, `reading params file "https://example.com/p.yaml": fetch remote content from https://example.com/p.yaml`)
 	})
 }
